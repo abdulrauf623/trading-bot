@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model StockUniverse {
+  ticker    String   @id
+  name      String?
+  cik       String?
+  exchange  String?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isDefault])
+}
+
+model StockPriceSnapshot {
+  id        String   @id @default(cuid())
+  ticker    String
+  asOf      DateTime
+  quoteJson Json
+  barsJson  Json
+  createdAt DateTime @default(now())
+
+  @@unique([ticker, asOf])
+  @@index([ticker, createdAt])
+}
+
+model StockFundamentalsSnapshot {
+  id                 String   @id @default(cuid())
+  ticker             String
+  asOf               DateTime
+  factsJson          Json
+  derivedMetricsJson Json
+  createdAt          DateTime @default(now())
+
+  @@unique([ticker, asOf])
+  @@index([ticker, createdAt])
+}
+
+model StockNewsItem {
+  id          String   @id @default(cuid())
+  ticker      String
+  publishedAt DateTime
+  source      String
+  url         String
+  title       String
+  summary     String?
+  sentiment   String?
+  tags        String[]
+  rawJson     Json
+  createdAt   DateTime @default(now())
+
+  @@unique([ticker, url])
+  @@index([ticker, publishedAt])
+}
+
+model StockFiling {
+  id        String   @id @default(cuid())
+  ticker    String
+  filedAt   DateTime
+  formType  String
+  accession String
+  url       String
+  title     String?
+  rawJson   Json
+  createdAt DateTime @default(now())
+
+  @@unique([ticker, accession])
+  @@index([ticker, filedAt])
+}
+
+model EvaluationResult {
+  id               String   @id @default(cuid())
+  ticker           String
+  asOf             DateTime
+  scoreJson        Json
+  explanationMd    String
+  dataCoverageJson Json
+  sourcesUsedJson  Json
+  createdAt        DateTime @default(now())
+
+  @@unique([ticker, asOf])
+  @@index([ticker, createdAt])
+}
