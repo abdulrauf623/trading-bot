@@ -1,5 +1,7 @@
 import { calcBollinger, calcMACD, calcRSI, calcSMA, calcStd, calcVWAP } from "./indicators";
 import { formatPct } from "./utils";
+import { fetchLongTermContext } from "./multiTimeframe/longTermIntegration";
+import { combineTimeframes, adjustPositionSize } from "./multiTimeframe/timeframeAggregator";
 
 export function getSignal(strategy, params, bars) {
   if (bars.length < 60) return { action: "HOLD", reason: "Warmup" };
@@ -129,4 +131,86 @@ export function getSignal(strategy, params, bars) {
   }
 
   return { action: "HOLD", reason: "Unknown strategy" };
+}
+
+/**
+ * Get trading signal with multi-timeframe context
+ *
+ * Combines short-term technical signals with long-term fundamental analysis.
+ * Uses veto logic to avoid bad trades and enhancement logic to boost good trades.
+ *
+ * @param {string} strategy - Strategy name
+ * @param {object} params - Strategy parameters
+ * @param {Array} bars - Price/volume bars
+ * @param {string} symbol - Stock ticker symbol
+ * @param {object} options - Options
+ * @param {boolean} options.enableMultiTimeframe - Enable multi-timeframe analysis (default: false)
+ * @param {object} options.riskParams - Risk parameters for veto logic
+ * @param {boolean} options.useCache - Use cached long-term data (default: true)
+ * @returns {Promise<object>} Combined signal with action, reason, confidence
+ */
+export async function getSignalWithContext(strategy, params, bars, symbol, options = {}) {
+  const {
+    enableMultiTimeframe = false,
+    riskParams = {},
+    useCache = true,
+  } = options;
+
+  // Get short-term signal
+  const shortTermSignal = getSignal(strategy, params, bars);
+
+  // If multi-timeframe disabled, return short-term signal with default confidence
+  if (!enableMultiTimeframe) {
+    return {
+      ...shortTermSignal,
+      confidence: 0.7,
+      multiTimeframeEnabled: false,
+    };
+  }
+
+  try {
+    // Fetch long-term context
+    const longTermContext = await fetchLongTermContext(symbol, { useCache });
+
+    // Combine timeframes
+    const combinedSignal = combineTimeframes({
+      shortTermSignal,
+      longTermContext,
+      riskParams,
+    });
+
+    return {
+      ...combinedSignal,
+      multiTimeframeEnabled: true,
+      symbol,
+      timestamp: new Date().toISOString(),
+    };
+
+  } catch (error) {
+    console.error('Multi-timeframe analysis failed:', error);
+
+    // Fallback to short-term signal with reduced confidence
+    return {
+      ...shortTermSignal,
+      confidence: 0.6,
+      multiTimeframeEnabled: true,
+      multiTimeframeError: error.message,
+    };
+  }
+}
+
+/**
+ * Calculate adjusted position size based on signal confidence
+ *
+ * @param {number} baseQuantity - Base quantity from risk engine
+ * @param {object} signal - Signal from getSignalWithContext
+ * @param {object} options - Scaling options
+ * @returns {number} Adjusted quantity
+ */
+export function getAdjustedQuantity(baseQuantity, signal, options = {}) {
+  if (!signal.confidence || signal.confidence === 1.0) {
+    return baseQuantity;
+  }
+
+  return adjustPositionSize(baseQuantity, signal.confidence, options);
 }

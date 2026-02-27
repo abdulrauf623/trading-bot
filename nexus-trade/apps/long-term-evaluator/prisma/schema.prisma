@@ -88,3 +88,193 @@ model EvaluationResult {
   @@unique([ticker, asOf])
   @@index([ticker, createdAt])
 }
+
+// =====================================================
+// Feature 1: Portfolio Optimization
+// =====================================================
+
+model PortfolioOptimizationRun {
+  id              String   @id @default(cuid())
+  userId          String?
+  asOf            DateTime
+  objectiveType   String
+  constraintsJson Json
+  inputReturns    Json
+  inputCovariance Json
+  outputWeights   Json
+  frontierPoints  Json
+  metricsJson     Json
+  createdAt       DateTime @default(now())
+
+  @@index([userId, asOf])
+  @@index([createdAt])
+}
+
+model PortfolioRebalanceEvent {
+  id             String   @id @default(cuid())
+  optimizationId String
+  executedAt     DateTime
+  preWeights     Json
+  postWeights    Json
+  tradesJson     Json
+  turnover       Float
+  tradingCosts   Float
+  createdAt      DateTime @default(now())
+
+  @@index([executedAt])
+}
+
+// =====================================================
+// Feature 2: Multi-Timeframe Analysis
+// =====================================================
+
+model MultiTimeframeSignal {
+  id                 String   @id @default(cuid())
+  ticker             String
+  asOf               DateTime
+  shortTermSignal    String
+  shortTermStrategy  String
+  shortTermReason    String
+  longTermScore      Float
+  longTermBlocks     Json
+  combinedAction     String
+  combinedReason     String
+  confidence         Float
+  wasVetoed          Boolean  @default(false)
+  wasEnhanced        Boolean  @default(false)
+  newsContext        Json?
+  createdAt          DateTime @default(now())
+
+  @@unique([ticker, asOf])
+  @@index([ticker, createdAt])
+  @@index([combinedAction])
+}
+
+// =====================================================
+// Feature 3: Advanced Order Types
+// =====================================================
+
+model CompositeOrder {
+  id              String   @id @default(cuid())
+  userId          String?
+  orderType       String
+  symbol          String
+  status          String
+  parentOrderId   String?
+  childOrdersJson Json
+  configJson      Json
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([symbol, status])
+  @@index([createdAt])
+}
+
+model OrderRelationship {
+  id               String   @id @default(cuid())
+  compositeOrderId String
+  orderIdA         String
+  orderIdB         String
+  relationshipType String
+  createdAt        DateTime @default(now())
+
+  @@index([compositeOrderId])
+}
+
+// =====================================================
+// Feature 4: Monte Carlo Backtesting
+// =====================================================
+
+model MonteCarloRun {
+  id          String   @id @default(cuid())
+  symbol      String
+  strategy    String
+  params      Json
+  seed        Int
+  pathNum     Int
+  asOf        DateTime
+  totalReturn Float
+  maxDrawdown Float
+  sharpe      Float
+  sortino     Float
+  totalTrades Int
+  winRate     Float
+  createdAt   DateTime @default(now())
+
+  @@index([symbol, strategy, asOf])
+}
+
+model MonteCarloSummary {
+  id               String   @id @default(cuid())
+  symbol           String
+  strategy         String
+  params           Json
+  asOf             DateTime
+  pathCount        Int
+  resultStatistics Json
+  equityPathsJson  Json
+  createdAt        DateTime @default(now())
+
+  @@unique([symbol, strategy, asOf])
+  @@index([symbol, createdAt])
+}
+
+// =====================================================
+// Feature 5: Strategy Marketplace
+// =====================================================
+
+model Strategy {
+  id          String   @id @default(cuid())
+  authorId    String
+  name        String
+  description String
+  code        String
+  paramsJson  Json
+  tags        String[]
+  downloads   Int      @default(0)
+  avgRating   Float?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([name])
+  @@index([downloads])
+  @@index([avgRating])
+  @@index([createdAt])
+}
+
+model StrategyVersion {
+  id         String   @id @default(cuid())
+  strategyId String
+  version    String
+  code       String
+  changelog  String?
+  createdAt  DateTime @default(now())
+
+  @@index([strategyId])
+}
+
+model StrategyRating {
+  id         String   @id @default(cuid())
+  strategyId String
+  userId     String
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  @@unique([strategyId, userId])
+  @@index([strategyId])
+}
+
+model StrategyBacktest {
+  id          String   @id @default(cuid())
+  strategyId  String
+  symbol      String
+  sharpe      Float
+  totalReturn Float
+  maxDrawdown Float
+  winRate     Float
+  createdAt   DateTime @default(now())
+
+  @@index([strategyId])
+  @@index([symbol])
+}
